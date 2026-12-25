@@ -1,0 +1,5 @@
+.venv/
+code.txt
+remote.log
+__pycache__/
+*.pyc

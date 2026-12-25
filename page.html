@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#131a19">
+<link rel="icon" href="data:,">
+<title>ريموت اللاب</title>
+<style>
+:root{--bg:#131a19;--pad:#1c2624;--key:#2a3734;--line:#3a4a46;--ink:#e9f0ee;--dim:#9db0ab;--on:#f2b84b;--on-ink:#231a05}
+[hidden]{display:none!important}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink);
+ font:15px/1.4 system-ui,"Segoe UI",Tahoma,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#app{position:fixed;inset:0 0 auto 0;height:100dvh;display:grid;gap:8px;
+ grid-template:auto auto minmax(90px,1fr) auto auto/minmax(0,1fr);grid-template-areas:"bar" "view" "pad" "btns" "keys";
+ padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+button{font:inherit;color:inherit;background:var(--key);border:0;border-radius:9px;min-height:44px;padding:0 10px;touch-action:manipulation}
+button:active,button.on{background:var(--on);color:var(--on-ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+#bar{grid-area:bar;display:flex;align-items:center;gap:6px}
+#state{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+#state.live{color:var(--ink)}
+#view{grid-area:view;position:relative;overflow:hidden;background:#000;border-radius:9px;touch-action:none;
+ aspect-ratio:var(--ar,16/9);max-height:46dvh;width:100%}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage img{display:block;width:100%;height:100%}
+#cur{position:absolute;left:0;top:0;width:18px;height:18px;pointer-events:none;transform-origin:0 0}
+#note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:12px;pointer-events:none}
+#pad{grid-area:pad;background:var(--pad);border:1px solid var(--line);border-radius:12px;touch-action:none;display:grid;place-items:center;
+ text-align:center;color:var(--dim);padding:10px;overflow:hidden}
+#pad.used span{visibility:hidden}
+#btns{grid-area:btns;display:grid;grid-template-columns:2fr 1fr 2fr;gap:6px;direction:ltr}
+#btns button{touch-action:none;min-height:48px}
+#keys{grid-area:keys;display:grid;gap:6px;min-width:0}
+.row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;direction:ltr}
+.row::-webkit-scrollbar{display:none}
+.row button{flex:1 0 auto;min-width:46px;white-space:nowrap}
+#typeWrap{position:relative}
+#type{width:100%;height:46px;font-size:17px;line-height:44px;padding:0 12px;resize:none;overflow:hidden;white-space:nowrap;color:var(--ink);
+ background:var(--pad);border:1px solid var(--line);border-radius:9px;outline:0;display:block;-webkit-user-select:text;user-select:text}
+#type:focus{border-color:var(--on)}
+#typeHint{position:absolute;inset:0 13px;line-height:46px;color:var(--dim);pointer-events:none}
+body.big #app{grid-template-rows:auto minmax(0,1fr) auto auto auto}
+body.big #view{max-height:none;height:100%;aspect-ratio:auto}
+body.big #pad{display:none}
+@media (orientation:portrait){
+ body.short #app{grid-template-rows:auto minmax(0,1fr) 84px 0 auto}
+ body.short #view{max-height:none;height:100%;aspect-ratio:auto}
+ body.short #btns,body.short #combo{display:none}
+ body.short.big #app{grid-template-rows:auto minmax(0,1fr) 0 0 auto}
+}
+@media (orientation:landscape){
+ #app{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr) 34%;grid-template-areas:"view bar" "view pad" "view btns" "keys keys"}
+ #view,body.big #view{aspect-ratio:auto;max-height:none;height:100%}
+ body.big #app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"bar" "view" "keys"}
+ body.big #btns{display:none}
+ #keys{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #typeWrap{grid-column:1/-1}
+}
+@media (orientation:landscape) and (max-height:300px){#keys .row{display:none}}
+dialog{border:0;border-radius:14px;background:var(--pad);color:var(--ink);width:min(92vw,360px);padding:20px}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 8px;font-size:19px}
+dialog p{color:var(--dim);margin:0 0 12px}
+dialog label{display:block;margin:14px 0}
+dialog input[type=range]{width:100%;accent-color:var(--on);height:32px;display:block}
+#code{width:100%;height:50px;font-size:22px;letter-spacing:3px;text-align:center;direction:ltr;border-radius:9px;border:1px solid var(--line);
+ background:var(--bg);color:var(--ink);margin-bottom:12px;-webkit-user-select:text;user-select:text}
+dialog button{width:100%}
+ul{padding:0 18px 0 0;margin:0 0 14px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="bar"><div id="state" role="status">بيوصّل...</div>
+  <button id="mon" hidden>شاشة 1</button><button id="zoom0" hidden>100%</button>
+  <button id="big">تكبير</button><button id="setBtn">إعدادات</button></div>
+ <div id="view"><div id="stage"><img id="scr" alt="" draggable="false"><svg id="cur" viewBox="0 0 18 18" hidden><path d="M1 1v14l4-3.6 2.5 5.6 2.6-1.2L7.700 10.300H13z" fill="#f2b84b" stroke="#000" stroke-width="1.200"/></svg></div><div id="note">مستني الشاشة...</div></div>
+ <div id="pad"><span>حرّك صباعك هنا<br>لمسة: كليك، صباعين: كليك يمين أو سكرول</span></div>
+ <div id="btns"><button data-b="left">شمال</button><button data-b="middle" aria-label="زرار النص">وسط</button><button data-b="right">يمين</button></div>
+ <div id="keys">
+  <div class="row"><button data-m="ctrl">Ctrl</button><button data-m="alt">Alt</button><button data-m="shift">Shift</button><button data-m="win">Win</button>
+   <button data-k="esc">Esc</button><button data-k="tab">Tab</button><button data-k="delete">Del</button>
+   <button data-k="left" aria-label="سهم شمال">←</button><button data-k="up" aria-label="سهم فوق">↑</button><button data-k="down" aria-label="سهم تحت">↓</button><button data-k="right" aria-label="سهم يمين">→</button></div>
+  <div class="row" id="combo"></div>
+  <div id="typeWrap"><textarea id="type" rows="1" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="الكيبورد"></textarea><div id="typeHint">دوس هنا واكتب، الكلام بيروح للاب على طول</div></div>
+ </div>
+</div>
+<dialog id="login"><form method="dialog"><h2>كود الدخول</h2><p id="loginMsg">الكود ظاهر على شاشة اللاب.</p>
+ <input id="code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="كود الدخول"><button>توصيل</button></form></dialog>
+<dialog id="settings"><form method="dialog"><h2>إعدادات</h2>
+ <label>سرعة الماوس<input type="range" id="speed" min="0.5" max="4" step="0.1"></label>
+ <label>سرعة السكرول<input type="range" id="scroll" min="0.3" max="3" step="0.1"></label>
+ <label>جودة الصورة<input type="range" id="quality" min="1" max="4" step="1"></label>
+ <ul><li>للسحب: لمسة، وبعدها المس تاني على طول وحرّك</li><li>على صورة الشاشة: لمسة كليك في نفس المكان، ضغطة طويلة كليك يمين</li><li>قرّب بصباعين عشان تكبّر الصورة</li></ul>
+ <button>تمام</button></form></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let code=decodeURIComponent(location.hash.slice(1))||store.get("code",""), ws, live=false, timer, delay=500;
+const send=o=>{if(live&&ws.readyState===1)ws.send(JSON.stringify(o))};
+const state=(t,on)=>{$("state").textContent=t;$("state").classList.toggle("live",!!on)};
+
+/* ---- connection ---- */
+function connect(){
+ clearTimeout(timer);
+ if(!code)return askCode();
+ if(ws){ws.onclose=ws.onmessage=null;ws.close()}
+ live=false;state("بيوصّل...");
+ ws=new WebSocket("ws://"+location.host+"/ws");ws.binaryType="blob";
+ ws.onopen=()=>ws.send(JSON.stringify({code}));
+ ws.onmessage=e=>{
+  if(typeof e.data!=="string")return showFrame(e.data);
+  const d=JSON.parse(e.data);
+  if(d.t==="ok"){live=true;delay=500;store.set("code",code);state("متصل: "+d.name,true);askFrame(true)}
+  else if(d.t==="denied"){ws.onclose=null;code="";store.set("code","");state("الكود غلط");askCode("الكود غلط، راجعه من شاشة اللاب.")}
+  else if(d.t==="wait"){ws.onclose=null;state("محاولات كتير، استنى دقيقة");timer=setTimeout(connect,60000)}
+  else if(d.t==="screen"){scrW=d.w;scrH=d.h;$("view").style.setProperty("--ar",d.w+"/"+d.h);$("mon").hidden=d.n<2;$("mon").textContent="شاشة "+(d.i+1);layout()}
+  else if(d.t==="pos"){cx=d.x;cy=d.y;drawCursor(true)}
+  else if(d.t==="noscreen"){$("note").textContent="الشاشة مش متاحة، ممكن اللاب مقفول أو فيه رسالة صلاحيات.";$("note").hidden=false}
+ };
+ ws.onclose=()=>{live=false;state("الاتصال قطع، بيحاول تاني...");timer=setTimeout(connect,delay);delay=Math.min(delay*1.6,5000)};
+}
+function askCode(m){if(m)$("loginMsg").textContent=m;$("code").value="";if(!$("login").open)$("login").showModal()}
+$("login").addEventListener("close",()=>{code=$("code").value.trim().toLowerCase();connect()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){releaseAll()}else if(!live||ws.readyState!==1){if(code)connect()}else askFrame(true)});
+
+/* ---- screen ---- */
+let scrW=16,scrH=9,cx=.5,cy=.5,z=1,px=0,py=0,baseW=1,baseH=1,lastUrl="",moving=false;
+const Q=[[800,40],[1100,50],[1500,62],[2200,75]];
+function askFrame(fresh){const q=Q[$("quality").value-1];send({t:"frame",w:q[0],q:q[1],fresh:!!fresh})}
+function showFrame(blob){
+ const u=URL.createObjectURL(blob),im=$("scr");
+ im.onload=im.onerror=()=>{if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=u;$("note").hidden=true;$("cur").toggleAttribute("hidden",false);if(!document.hidden)askFrame()};
+ im.src=u;
+}
+function layout(){
+ const v=$("view"),W=v.clientWidth,H=v.clientHeight,r=Math.min(W/scrW,H/scrH);
+ baseW=scrW*r;baseH=scrH*r;$("stage").style.width=baseW+"px";$("stage").style.height=baseH+"px";place();
+}
+function place(){
+ const v=$("view"),W=v.clientWidth,H=v.clientHeight,w=baseW*z,h=baseH*z;
+ px=w<=W?(W-w)/2:clamp(px,W-w,0);py=h<=H?(H-h)/2:clamp(py,H-h,0);
+ $("stage").style.transform=`translate(${px}px,${py}px) scale(${z})`;
+ $("zoom0").hidden=z<=1.01;drawCursor(false);
+}
+function drawCursor(follow){
+ if(follow&&z>1.01&&!touching){
+  const v=$("view"),W=v.clientWidth,H=v.clientHeight,x=px+cx*baseW*z,y=py+cy*baseH*z,m=30;let dx=0,dy=0;
+  if(x<m)dx=m-x;else if(x>W-m)dx=W-m-x;if(y<m)dy=m-y;else if(y>H-m)dy=H-m-y;
+  if(dx||dy){px+=dx;py+=dy;return place()}
+ }
+ $("cur").style.transform=`translate(${cx*baseW}px,${cy*baseH}px) scale(${1/z})`;
+}
+new ResizeObserver(layout).observe($("view"));
+new ResizeObserver(()=>document.body.classList.toggle("short",$("app").clientHeight<500)).observe($("app"));
+$("zoom0").onclick=()=>{z=1;place()};
+$("mon").onclick=()=>{z=1;send({t:"monitor"})};
+$("big").onclick=()=>{const b=document.body.classList.toggle("big");$("big").textContent=b?"تصغير":"تكبير";
+ const el=document.documentElement;if(b)el.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen()};
+$("setBtn").onclick=()=>$("settings").showModal();
+
+/* Touching the picture: tap = click there, hold = right click, one finger pans, two fingers zoom */
+let touching=0;
+{const v=$("view"),pts=new Map();let start,moved,hold,held,last;
+ const rel=e=>{const r=v.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+ const at=p=>{const x=(p.x-px)/(baseW*z),y=(p.y-py)/(baseH*z);if(x<0||y<0||x>1||y>1)return false;send({t:"at",x,y});return true};
+ v.addEventListener("pointerdown",e=>{v.setPointerCapture(e.pointerId);pts.set(e.pointerId,rel(e));touching=pts.size;
+  if(pts.size===1){start=rel(e);moved=held=false;last=null;hold=setTimeout(()=>{if(!moved){held=true;if(at(start)){send({t:"click",b:"right"});navigator.vibrate?.(20)}}},500)}
+  else{moved=true;clearTimeout(hold);last=null}});
+ v.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;const p=rel(e),o=pts.get(e.pointerId);pts.set(e.pointerId,p);
+  if(pts.size===1){if(!moved&&Math.hypot(p.x-start.x,p.y-start.y)>9){moved=true;clearTimeout(hold)}
+   if(moved&&!held){px+=p.x-o.x;py+=p.y-o.y;place()}}
+  else if(pts.size===2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+   if(last){const nz=clamp(z*d/last.d,1,8),k=nz/z;px=mx-(last.mx-px)*k;py=my-(last.my-py)*k;z=nz;place()}last={d,mx,my}}});
+ const end=e=>{if(!pts.delete(e.pointerId))return;touching=pts.size;last=null;
+  if(!pts.size){clearTimeout(hold);if(!moved&&!held&&e.type==="pointerup"&&at(start))send({t:"click",m:0})}};
+ v.addEventListener("pointerup",end);v.addEventListener("pointercancel",end)}
+
+/* ---- trackpad ---- */
+let mvx=0,mvy=0,scx=0,scy=0,raf=0;
+const flush=()=>{raf=0;if(mvx||mvy){send({t:"move",x:mvx,y:mvy});mvx=mvy=0}if(scx||scy){send({t:"scroll",x:scx,y:scy});scx=scy=0}};
+const queue=()=>{raf||=requestAnimationFrame(flush)};
+{const pad=$("pad"),pts=new Map();let t0,travel,most,lastTap=0,drag=false;
+ pad.addEventListener("pointerdown",e=>{pad.setPointerCapture(e.pointerId);pad.classList.add("used");
+  if(!pts.size){t0=performance.now();travel=0;most=0;drag=t0-lastTap<260?"maybe":false}
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp});most=Math.max(most,pts.size);if(pts.size>1&&drag==="maybe")drag=false});
+ pad.addEventListener("pointermove",e=>{const o=pts.get(e.pointerId);if(!o)return;
+  const dx=e.clientX-o.x,dy=e.clientY-o.y,dt=Math.max(4,e.timeStamp-o.t);pts.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp});
+  travel+=Math.hypot(dx,dy);if(travel<6)return;
+  if(most===1){if(drag==="maybe"){drag=true;send({t:"down",b:"left"})}
+   const v=Math.hypot(dx,dy)/dt,g=$("speed").value*(.7+Math.min(v,3)*.9);mvx+=dx*g;mvy+=dy*g}
+  else if(pts.size>=2){const s=$("scroll").value/pts.size/28;scy+=dy*s;scx-=dx*s}
+  queue()});
+ const end=e=>{if(!pts.delete(e.pointerId)||pts.size)return;flush();const now=performance.now();
+  if(drag===true){send({t:"up",b:"left"});lastTap=0}
+  else if(e.type==="pointerup"&&travel<10&&now-t0<280){send({t:"click",b:most===2?"right":most===3?"middle":"left"});lastTap=most===1?now:0}
+  drag=false};
+ pad.addEventListener("pointerup",end);pad.addEventListener("pointercancel",end)}
+
+/* ---- mouse buttons (hold one and move on the pad to drag) ---- */
+const releaseAll=()=>document.querySelectorAll("#btns .on").forEach(b=>{b.classList.remove("on");send({t:"up",b:b.dataset.b})});
+document.querySelectorAll("#btns button").forEach(b=>{
+ b.addEventListener("pointerdown",e=>{b.setPointerCapture(e.pointerId);b.classList.add("on");send({t:"down",b:b.dataset.b})});
+ const up=()=>{if(b.classList.contains("on")){b.classList.remove("on");flush();send({t:"up",b:b.dataset.b})}};
+ b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);
+ b.addEventListener("click",e=>{if(e.detail===0)send({t:"click",b:b.dataset.b})})});
+
+/* ---- keys ---- */
+const mods=new Set(), modBtns=[...document.querySelectorAll("[data-m]")];
+const paintMods=()=>modBtns.forEach(b=>{const on=mods.has(b.dataset.m);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});
+const takeMods=()=>{const m=[...mods];if(m.length){mods.clear();paintMods()}return m};
+const key=(k,m)=>send({t:"key",k,m:m||takeMods()});
+/* keep the phone keyboard open when a key button is pressed */
+$("keys").addEventListener("mousedown",e=>{if(e.target.closest("button"))e.preventDefault()});
+modBtns.forEach(b=>b.onclick=()=>{const m=b.dataset.m;
+ if(mods.has(m)){mods.delete(m);if(m==="win"&&!mods.size)key("",["win"])}else mods.add(m);paintMods()});
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>key(b.dataset.k));
+[["نسخ","c",["ctrl"]],["لصق","v",["ctrl"]],["قص","x",["ctrl"]],["تراجع","z",["ctrl"]],["تحديد الكل","a",["ctrl"]],["حفظ","s",["ctrl"]],
+ ["تبديل البرامج","tab",["alt"]],["سطح المكتب","d",["win"]],["قفل النافذة","f4",["alt"]],["لغة الكيبورد","space",["win"]],
+ ["صوت +","media_volume_up"],["صوت −","media_volume_down"],["كتم","media_volume_mute"],["تشغيل/وقف","media_play_pause"],
+ ["Home","home"],["End","end"],["PgUp","page_up"],["PgDn","page_down"],["F5","f5"],["F11","f11"]
+].forEach(([t,k,m])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>m?send({t:"key",k,m}):key(k);$("combo").append(b)});
+
+/* ---- typing: compare the box with what was already sent, so Arabic, autocorrect and swipe typing all work ---- */
+const box=$("type"),PADDING="\u200b".repeat(40);let sent=PADDING,composing=false;
+const resetBox=()=>{box.value=sent=PADDING;box.setSelectionRange(PADDING.length,PADDING.length);$("typeHint").hidden=false};
+function sync(){
+ const now=box.value,a=Array.from(sent),b=Array.from(now);let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+ const del=a.length-i,add=b.slice(i).join("").replaceAll("\u200b","");sent=now;
+ if(del)send({t:"key",k:"backspace",n:del,m:takeMods()});
+ if(add){if(mods.size){const m=takeMods();for(const c of add)send({t:"key",k:c==="\n"?"enter":c===" "?"space":c,m})}else send({t:"text",s:add})}
+ $("typeHint").hidden=now.replaceAll("\u200b","")!=="";
+ if(!composing&&(add.includes("\n")||now.length<20||now.length>600))resetBox();
+ else if(now.length<5)resetBox();
+}
+box.addEventListener("input",sync);
+box.addEventListener("compositionstart",()=>composing=true);
+box.addEventListener("compositionend",()=>{composing=false;sync()});
+box.addEventListener("focus",resetBox);box.addEventListener("blur",()=>{composing=false;resetBox()});
+document.addEventListener("selectionchange",()=>{if(document.activeElement===box&&!composing&&box.selectionStart===box.selectionEnd&&box.selectionStart<box.value.length)box.setSelectionRange(box.value.length,box.value.length)});
+box.addEventListener("keydown",e=>{const m={Tab:"tab",Escape:"esc",ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",Delete:"delete"}[e.key];if(m){e.preventDefault();key(m)}});
+resetBox();
+/* keep everything above the phone keyboard on iPhone */
+if(window.visualViewport){const f=()=>{$("app").style.height=visualViewport.height+"px";$("app").style.top=visualViewport.offsetTop+"px"};visualViewport.addEventListener("resize",f);visualViewport.addEventListener("scroll",f)}
+
+for(const[k,d]of[["speed",1.6],["scroll",1],["quality",2]]){$(k).value=store.get(k,d);$(k).addEventListener("change",()=>{store.set(k,$(k).value);if(k==="quality")askFrame(true)})}
+document.addEventListener("contextmenu",e=>e.preventDefault());
+connect();
+</script>
+</body>
+</html>
